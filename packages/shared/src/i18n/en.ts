@@ -1391,4 +1391,14 @@ export const EN: Record<string, string> = {
   'Chưa nhận ra ngân hàng của người gửi: chọn ngân hàng trong hồ sơ người gửi để tạo mã VietQR.': 'The sender\'s bank is not recognised: pick the bank in the sender\'s profile to get a VietQR code.',
   'Quét VietQR để chuyển {n}': 'Scan VietQR to transfer {n}',
   'Nội dung: {s}': 'Note: {s}',
+
+  // Excel đơn hàng hằng ngày
+  'Sao lưu': 'Backup',
+  'Đã bật xuất Excel đơn hàng hằng ngày': 'Daily order Excel export turned on',
+  'Đã tắt xuất Excel đơn hàng hằng ngày': 'Daily order Excel export turned off',
+  'Excel đơn hàng hằng ngày': 'Daily order Excel',
+  'Xuất Excel danh sách đơn hàng mỗi ngày': 'Export the order list to Excel every day',
+  'Sau mỗi ngày, tự lưu file Excel các vận đơn nhận trong ngày (trạng thái, thu hộ, phí) và các lần giao trong ngày, cạnh bản sao lưu. Giữ {n} bản gần nhất. Mở được bằng Excel hoặc Google Sheets mà không cần phần mềm.': 'After each day, an Excel file of that day\'s orders (status, COD, fees) and delivery attempts is saved next to the backups. The {n} latest are kept. Opens in Excel or Google Sheets without this software.',
+  'Tải về': 'Download',
+  'Chưa có file nào. File của một ngày được tạo sau khi ngày đó kết thúc (ngày không có đơn thì không tạo file).': 'No files yet. A day\'s file is created after that day ends (days without orders get no file).',
 };

@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Cài đặt: 3 tab gọn (cơ sở và phí giao hàng, giao diện, tài khoản). Màn rộng dàn các khối thành nhiều cột; màn hẹp xếp dọc.
+// Cài đặt: 4 tab gọn (cơ sở và phí giao hàng, sao lưu, giao diện, tài khoản). Màn rộng dàn các khối thành nhiều cột; màn hẹp xếp dọc.
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, FileSpreadsheet } from 'lucide-react';
 import { VN_BANKS, type ShopDto } from '@delivery/shared';
-import { api, errMsg } from '../lib/api.ts';
+import { api, download, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { Appearance } from '../components/Appearance.tsx';
 import { LegalSummary } from '../components/Terms.tsx';
 import { OnboardingSettingsCard } from '../onboarding/index.ts';
-import { Button, Card, Field, Input, Loading, PageHeader, Select, Tabs, Textarea } from '../components/ui.tsx';
+import { Button, Card, Field, Input, Loading, PageHeader, Select, Switch, Tabs, Textarea } from '../components/ui.tsx';
 
-type Tab = 'shop' | 'appearance' | 'account';
+type Tab = 'shop' | 'backup' | 'appearance' | 'account';
 const ALIAS: Record<string, Tab> = { about: 'account' };
 
 export default function Settings() {
@@ -20,7 +21,12 @@ export default function Settings() {
   // Giữ tab trên địa chỉ (?tab=): đổi ngôn ngữ vẽ lại cả ứng dụng nhưng vẫn ở đúng tab
   const [sp, setSp] = useSearchParams();
   const items: { id: Tab; label: string }[] = [
-    ...(can('settings.manage') ? [{ id: 'shop' as Tab, label: t('Cơ sở') }] : []),
+    ...(can('settings.manage')
+      ? [
+          { id: 'shop' as Tab, label: t('Cơ sở') },
+          { id: 'backup' as Tab, label: t('Sao lưu') },
+        ]
+      : []),
     { id: 'appearance', label: t('Giao diện & ngôn ngữ') },
     { id: 'account', label: t('Tài khoản & điều khoản') },
   ];
@@ -34,6 +40,7 @@ export default function Settings() {
         <Tabs value={tab} onChange={setTab} items={items} />
       </div>
       {tab === 'shop' && <Shop />}
+      {tab === 'backup' && <OrdersExcelCard />}
       {tab === 'appearance' && (
         <div className="space-y-4">
           <Appearance />
@@ -230,6 +237,58 @@ function Account() {
         <Button onClick={save} loading={busy} disabled={!f.current || f.next.length < 8}>
           {t('Đổi mật khẩu')}
         </Button>
+      </div>
+    </Card>
+  );
+}
+
+// ---------- sao lưu: Excel đơn hàng hằng ngày (bản sao lưu dữ liệu chạy tự động mỗi ngày, xem docs/04-cai-dat-vps.md)
+type ExcelList = { enabled: boolean; keep: number; items: { name: string; size: number; createdAt: number }[] };
+const size = (b: number) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
+
+function OrdersExcelCard() {
+  const qc = useQueryClient();
+  const xl = useQuery({ queryKey: ['orders-excel'], queryFn: () => api.get<ExcelList>('/backup/orders-excel') });
+  const save = async (on: boolean) => {
+    try {
+      await api.put('/backup/orders-excel', { enabled: on });
+      toast(on ? t('Đã bật xuất Excel đơn hàng hằng ngày') : t('Đã tắt xuất Excel đơn hàng hằng ngày'));
+      void qc.invalidateQueries({ queryKey: ['orders-excel'] });
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+  return (
+    <Card title={t('Excel đơn hàng hằng ngày')}>
+      <div className="space-y-3 text-sm" data-tour="orders-excel">
+        <label className="flex items-center gap-2">
+          <Switch checked={xl.data?.enabled ?? true} onChange={(v) => void save(v)} label={t('Xuất Excel danh sách đơn hàng mỗi ngày')} />
+          <span className="font-medium">{t('Xuất Excel danh sách đơn hàng mỗi ngày')}</span>
+        </label>
+        <p className="text-slate-500">
+          {t('Sau mỗi ngày, tự lưu file Excel các vận đơn nhận trong ngày (trạng thái, thu hộ, phí) và các lần giao trong ngày, cạnh bản sao lưu. Giữ {n} bản gần nhất. Mở được bằng Excel hoặc Google Sheets mà không cần phần mềm.', { n: xl.data?.keep ?? 5 })}
+        </p>
+        {!xl.data ? (
+          <Loading />
+        ) : xl.data.items.length > 0 ? (
+          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {xl.data.items.map((f) => (
+              <li key={f.name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <span className="flex items-center gap-2 font-mono text-xs">
+                  <FileSpreadsheet size={14} className="text-emerald-600" /> {f.name}
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="text-xs text-slate-500">{size(f.size)}</span>
+                  <Button size="sm" variant="outline" onClick={() => void download(`/backup/orders-excel/${encodeURIComponent(f.name)}/download`, f.name).catch((e) => toast(errMsg(e), 'error'))}>
+                    <Download size={14} /> {t('Tải về')}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="text-slate-500">{t('Chưa có file nào. File của một ngày được tạo sau khi ngày đó kết thúc (ngày không có đơn thì không tạo file).')}</div>
+        )}
       </div>
     </Card>
   );

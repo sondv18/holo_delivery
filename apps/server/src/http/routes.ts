@@ -73,6 +73,7 @@ import * as payroll from '../app/payroll.ts';
 import * as reports from '../app/reports.ts';
 import { reqLang, SESSION_COOKIE } from './app.ts';
 import { backupOptions, createBackup } from '../core/backup.ts';
+import * as ordersExcel from '../app/ordersExcel.ts';
 import { requirePerm } from '../app/perm.ts';
 
 const actorOf = (req: FastifyRequest): Actor => {
@@ -323,6 +324,13 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.get(`${P}/reports`, async (req) => {
     const r = Range(req.query);
     return reports.report(ctx, actorOf(req), r.from, r.to);
+  });
+  // ---------- Excel đơn hàng hằng ngày (Cài đặt > Sao lưu)
+  app.get(`${P}/backup/orders-excel`, async (req) => ordersExcel.listOrdersExcel(ctx, actorOf(req)));
+  app.put(`${P}/backup/orders-excel`, async (req) => ordersExcel.setOrdersExcelEnabled(ctx, actorOf(req), z.object({ enabled: z.boolean() }).parse(req.body).enabled));
+  app.get(`${P}/backup/orders-excel/:name/download`, async (req, reply) => {
+    const name = z.object({ name: z.string().max(80) }).parse(req.params).name;
+    return xlsx(reply, name, ordersExcel.readOrdersExcel(ctx, actorOf(req), name));
   });
   app.get(`${P}/reports/export`, async (req, reply) => {
     const r = Range(req.query);

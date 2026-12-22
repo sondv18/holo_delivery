@@ -64,18 +64,23 @@ export function listBackups(opts: BackupOptions): { name: string; size: number; 
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** Kiểm tra mỗi giờ; quá 20 giờ từ bản gần nhất thì sao lưu. */
-export function scheduleDailyBackup(ctx: AppContext, opts: BackupOptions, log: (msg: string, err?: unknown) => void): NodeJS.Timeout {
+/**
+ * Kiểm tra mỗi giờ; quá 20 giờ từ bản gần nhất thì sao lưu. `after` chạy mỗi lần kiểm tra, ngay sau phần sao lưu
+ * (xuất Excel đơn hàng các ngày đã kết thúc, xem app/ordersExcel.ts).
+ */
+export function scheduleDailyBackup(ctx: AppContext, opts: BackupOptions, log: (msg: string, err?: unknown) => void, after?: () => Promise<unknown>): NodeJS.Timeout {
   const tick = () => {
     const last = Number(ctx.getMeta('last_backup_at') ?? 0);
-    if (Date.now() - last < 20 * 3600_000) return;
-    try {
-      const f = createBackup(ctx.db, opts, 'hang-ngay');
-      ctx.setMeta('last_backup_at', String(Date.now()));
-      log(`backup ok: ${f}`);
-    } catch (e) {
-      log('backup failed', e);
+    if (Date.now() - last >= 20 * 3600_000) {
+      try {
+        const f = createBackup(ctx.db, opts, 'hang-ngay');
+        ctx.setMeta('last_backup_at', String(Date.now()));
+        log(`backup ok: ${f}`);
+      } catch (e) {
+        log('backup failed', e);
+      }
     }
+    after?.().catch((e) => log('daily orders excel failed', e));
   };
   setTimeout(tick, 60_000).unref();
   const t = setInterval(tick, 3600_000);

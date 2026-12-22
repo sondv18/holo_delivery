@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Db, LATEST_SCHEMA } from './db/database.ts';
 import { backupOptions, createBackup, localDay, scheduleDailyBackup } from './core/backup.ts';
+import { runDailyOrdersExcel } from './app/ordersExcel.ts';
 import { AppContext, type ServerOptions } from './core/context.ts';
 import { loadMasterKey } from './core/crypto.ts';
 import { randomToken } from './core/ids.ts';
@@ -126,7 +127,7 @@ async function main(): Promise<void> {
     console.log(`HOLO Delivery ${VERSION} đang chạy tại http://127.0.0.1:${port} (dữ liệu: ${dataDir})`);
   }
 
-  const backupTimer = scheduleDailyBackup(ctx, backup, (msg, err) => (err ? app.log.error(err, msg) : app.log.info(msg)));
+  const backupTimer = scheduleDailyBackup(ctx, backup, (msg, err) => (err ? app.log.error(err, msg) : app.log.info(msg)), () => runDailyOrdersExcel(ctx));
 
   const shutdown = async () => {
     clearInterval(backupTimer);
