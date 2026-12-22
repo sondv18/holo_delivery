@@ -1401,4 +1401,7 @@ export const EN: Record<string, string> = {
   'Sau mỗi ngày, tự lưu file Excel các vận đơn nhận trong ngày (trạng thái, thu hộ, phí) và các lần giao trong ngày, cạnh bản sao lưu. Giữ {n} bản gần nhất. Mở được bằng Excel hoặc Google Sheets mà không cần phần mềm.': 'After each day, an Excel file of that day\'s orders (status, COD, fees) and delivery attempts is saved next to the backups. The {n} latest are kept. Opens in Excel or Google Sheets without this software.',
   'Tải về': 'Download',
   'Chưa có file nào. File của một ngày được tạo sau khi ngày đó kết thúc (ngày không có đơn thì không tạo file).': 'No files yet. A day\'s file is created after that day ends (days without orders get no file).',
+  'Có phiên bản mới {v}.': 'Version {v} is available.',
+  'Xem và tải về': 'View and download',
+  'Ẩn thông báo phiên bản này': 'Hide this version notice',
 };
