@@ -3,7 +3,7 @@
 // gom theo người gửi; chuyển trả = COD − phí (người gửi chịu) − phí hoàn + bồi thường. Tiền mặt tài xế chưa nộp,
 // khiếu nại còn mở thì đơn chờ. Đã đối soát thì khóa; điều chỉnh sau bằng khiếu nại.
 import type { z } from 'zod';
-import { feeTotal, settleAmount, type PayoutClaimLineDto, type PayoutDetailDto, type PayoutDto, type PayoutInput, type PayoutLineDto, type PayoutSenderDto, type PayoutsDto } from '@delivery/shared';
+import { bankLine, feeTotal, senderBankOf, settleAmount, type PayoutClaimLineDto, type PayoutDetailDto, type PayoutDto, type PayoutInput, type PayoutLineDto, type PayoutSenderDto, type PayoutsDto } from '@delivery/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import type { Row } from '../db/database.ts';
 import { badRequest, conflict, notFound } from '../core/errors.ts';
@@ -12,7 +12,8 @@ import { requirePerm } from './perm.ts';
 import { shopDay } from './shop.ts';
 import { event, feePaid } from './orders.ts';
 
-const bankOf = (c: Row) => [c.bank_name, c.bank_account_no, c.bank_account_name].filter(Boolean).join(' · ');
+const bankInfoOf = (c: Row) => senderBankOf({ bankBin: c.bank_bin, bankName: c.bank_name, bankAccountNo: c.bank_account_no, bankAccountName: c.bank_account_name });
+const bankOf = (c: Row) => bankLine(bankInfoOf(c));
 
 function lineOf(ctx: AppContext, o: Row): PayoutLineDto {
   const paid = feePaid(ctx, o.id);
@@ -45,7 +46,7 @@ function pending(ctx: AppContext, customerId: string | null): PayoutSenderDto[] 
   const out: PayoutSenderDto[] = [];
   for (const cid of ids) {
     const c = ctx.db.get<Row>('SELECT * FROM customers WHERE id = ?', cid)!;
-    const s: PayoutSenderDto = { customerId: cid, name: c.name, phone: c.phone, bank: bankOf(c), lines: [], claims: [], waiting: [], total: 0 };
+    const s: PayoutSenderDto = { customerId: cid, name: c.name, phone: c.phone, bank: bankOf(c), bankInfo: bankInfoOf(c), lines: [], claims: [], waiting: [], total: 0 };
     for (const o of orders.filter((x) => x.sender_id === cid)) {
       const line = lineOf(ctx, o);
       if (ctx.db.get("SELECT 1 FROM claims WHERE order_id = ? AND state = 'open'", o.id)) s.waiting.push({ orderId: o.id, orderCode: o.code, why: 'claim_open', amount: line.amount });
@@ -78,7 +79,7 @@ function payoutDto(r: Row): PayoutDto {
     at: r.created_at,
   };
 }
-const PAYOUT_SQL = 'SELECT p.*, c.name AS c_name, c.phone AS c_phone, c.bank_name, c.bank_account_no, c.bank_account_name, u.full_name AS by_name FROM payouts p JOIN customers c ON c.id = p.customer_id LEFT JOIN users u ON u.id = p.created_by';
+const PAYOUT_SQL = 'SELECT p.*, c.name AS c_name, c.phone AS c_phone, c.bank_bin, c.bank_name, c.bank_account_no, c.bank_account_name, u.full_name AS by_name FROM payouts p JOIN customers c ON c.id = p.customer_id LEFT JOIN users u ON u.id = p.created_by';
 
 export function listPayouts(ctx: AppContext, actor: Actor): PayoutsDto {
   requirePerm(actor, 'payout.manage');
@@ -93,6 +94,7 @@ export function getPayout(ctx: AppContext, actor: Actor, id: string): PayoutDeta
     ...payoutDto(r),
     phone: r.c_phone,
     bank: bankOf(r),
+    bankInfo: bankInfoOf(r),
     lines: ctx.db.all<Row>('SELECT * FROM orders WHERE payout_id = ? ORDER BY closed_at', id).map((o) => lineOf(ctx, o)),
     claims: ctx.db.all<Row>('SELECT k.*, o.code FROM claims k JOIN orders o ON o.id = k.order_id WHERE k.payout_id = ?', id).map((k) => ({ claimId: k.id, orderId: k.order_id, orderCode: k.code, kind: k.kind, amount: k.amount })),
   };

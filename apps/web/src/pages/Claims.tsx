@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ShieldAlert } from 'lucide-react';
-import { CLAIM_KIND_LABELS, CLAIM_STATE_LABELS, type ClaimDto, type ClaimState, type OrderDto, type ShopDto, type StaffDto } from '@delivery/shared';
+import { CLAIM_KIND_LABELS, CLAIM_STATE_LABELS, type ClaimDto, type ClaimState, type StaffDto } from '@delivery/shared';
 import { api } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { fmtDateTime, fmtVnd } from '../lib/format.ts';
@@ -82,7 +82,10 @@ export default function Claims() {
                         {k.description}
                         {k.reason && <div className="text-xs text-slate-500">{t('Lý do quyết định: {r}', { r: k.reason })}</div>}
                       </td>
-                      <td className="pr-3 text-right">{k.requested ? fmtVnd(k.requested) : '—'}</td>
+                      <td className="pr-3 text-right">
+                        {k.requested ? fmtVnd(k.requested) : '—'}
+                        <div className="text-xs text-slate-400">{t('tối đa {n}', { n: fmtVnd(k.cap) })}</div>
+                      </td>
                       <td className="pr-3">
                         <Badge color={STATE_COLORS[k.state]}>{t(CLAIM_STATE_LABELS[k.state])}</Badge>
                         {k.settled && <div className="mt-0.5 text-xs text-slate-400">{t('Đã đối soát')}</div>}
@@ -120,18 +123,17 @@ export default function Claims() {
 }
 
 function DecideDialog({ k, onClose }: { k: ClaimDto; onClose: () => void }) {
-  const order = useQuery({ queryKey: ['order', k.orderId], queryFn: () => api.get<OrderDto>(`/orders/${k.orderId}`) });
-  const shop = useQuery({ queryKey: ['shop'], queryFn: () => api.get<ShopDto>('/shop') });
   const staff = useQuery({ queryKey: ['staff'], queryFn: () => api.get<StaffDto[]>('/staff') });
   const [decision, setDecision] = useState<'accepted' | 'rejected'>('accepted');
-  const [amount, setAmount] = useState(k.requested);
+  const [amount, setAmount] = useState(Math.min(k.requested, k.cap));
   const [staffId, setStaffId] = useState('');
   const [deduct, setDeduct] = useState(0);
   const [reason, setReason] = useState('');
   const { busy, run } = useAct([['claims'], ['order'], ['orders'], ['payouts'], ['payroll'], ['report'], ['customer']]);
-  const declared = order.data?.declaredValue ?? 0;
-  const cap = declared > 0 ? declared : (shop.data?.maxCompensation ?? null);
-  const over = decision === 'accepted' && cap !== null && amount > cap;
+  // Mức trần lấy từ máy chủ: giá trị khai của đơn, không khai thì theo Cài đặt (BR-36)
+  const declared = k.declaredValue;
+  const cap = k.cap;
+  const over = decision === 'accepted' && amount > cap;
   const badDeduct = decision === 'accepted' && (deduct > amount || (deduct > 0 && !staffId));
   const save = async () => {
     const body = {
@@ -168,11 +170,9 @@ function DecideDialog({ k, onClose }: { k: ClaimDto; onClose: () => void }) {
           <div className="text-slate-600">{k.description}</div>
           {k.requested > 0 && <div className="text-slate-500">{t('Người gửi đề nghị {n}', { n: fmtVnd(k.requested) })}</div>}
           <div className="mt-1 text-xs text-slate-500">
-            {order.data
-              ? declared > 0
-                ? t('Giá trị hàng khai: {n}. Bồi thường tối đa bằng số này.', { n: fmtVnd(declared) })
-                : t('Đơn không khai giá trị hàng: bồi thường tối đa {n} theo Cài đặt.', { n: shop.data ? fmtVnd(shop.data.maxCompensation) : '…' })
-              : t('Đang tải thông tin đơn…')}
+            {declared > 0
+              ? t('Giá trị hàng khai: {n}. Bồi thường tối đa bằng số này.', { n: fmtVnd(declared) })
+              : t('Đơn không khai giá trị hàng: bồi thường tối đa {n} theo Cài đặt.', { n: fmtVnd(cap) })}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">

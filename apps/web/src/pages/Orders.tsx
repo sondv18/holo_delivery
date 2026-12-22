@@ -105,9 +105,53 @@ export default function Orders() {
   );
 }
 
+/** Danh sách vận đơn: khung đủ rộng thì hiện bảng, hẹp (cửa sổ nhỏ, điện thoại, có menu dọc) thì hiện thẻ. */
 export function OrderTable({ rows, compact }: { rows: OrderListItemDto[]; compact?: boolean }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="@container">
+      <ul className="divide-y divide-slate-100 @4xl:hidden" data-testid="order-cards">
+        {rows.map((o) => (
+          <li key={o.id} className="py-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <Link to={`/orders/${o.id}`} className="font-semibold text-brand-700 hover:underline">
+                  {o.code}
+                </Link>
+                <span className="ml-2 text-xs text-slate-400">{fmtDateTime(o.createdAt)}</span>
+              </div>
+              <StatusBadge status={o.status} late={o.late} />
+            </div>
+            <div className="mt-1 text-sm">
+              {o.receiverName} <span className="text-xs text-slate-500">{o.receiverPhone}</span>
+            </div>
+            <div className="truncate text-xs text-slate-500" title={o.receiverAddress}>
+              {o.receiverAddress}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-slate-500">
+              <span>
+                {!compact && o.senderName ? `${o.senderName} · ` : ''}
+                {o.routeName || <span className="text-amber-700">{t('Chưa phân tuyến')}</span>} · {o.parcels} · {kg(o.chargeG)}
+                {o.tripCode && (
+                  <>
+                    {' · '}
+                    <Link to={`/trips/${o.tripId}`} className="text-brand-700 hover:underline">
+                      {o.tripCode}
+                    </Link>
+                    {o.driverName ? ` ${o.driverName}` : ''}
+                  </>
+                )}
+                {o.attempts > 0 && o.status !== 'delivered' ? ` · ${t('Đã giao {n} lần', { n: o.attempts })}` : ''}
+              </span>
+              <span className="whitespace-nowrap text-slate-700">
+                {o.cod ? `${t('Thu hộ')} ${fmtVnd(o.cod)} · ` : ''}
+                {t('Phí')} {fmtVnd(o.feeTotal)}
+                {o.settled && <span className="ml-1 text-emerald-700">{t('Đã đối soát')}</span>}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto @4xl:block">
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-slate-500">
           <tr>
@@ -172,6 +216,7 @@ export function OrderTable({ rows, compact }: { rows: OrderListItemDto[]; compac
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

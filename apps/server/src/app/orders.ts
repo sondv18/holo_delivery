@@ -3,6 +3,9 @@
 // chuyển sang hoàn hàng, trả hàng hoàn cho người gửi, ghi chú, ảnh, danh sách, chi tiết, lịch sử.
 import type { z } from 'zod';
 import {
+  bankLine,
+  senderBankOf,
+  compensationCap,
   IN_HUB_STATUSES,
   roleCan,
   ORDER_STATUSES,
@@ -142,7 +145,7 @@ function searchText(ctx: AppContext, o: Row): string {
   return normalizeSearch([o.code, o.receiver_name, o.receiver_phone, o.receiver_address, c.name, c.phone, o.content].join(' '));
 }
 
-const LIST_SQL = `SELECT o.*, c.name AS s_name, c.phone AS s_phone, c.bank_name, c.bank_account_no, c.bank_account_name,
+const LIST_SQL = `SELECT o.*, c.name AS s_name, c.phone AS s_phone, c.bank_bin, c.bank_name, c.bank_account_no, c.bank_account_name,
   r.name AS route_name, r.code AS route_code, r.sla_hours,
   (SELECT COUNT(*) FROM parcels p WHERE p.order_id = o.id) AS n_parcels,
   t.code AS trip_code, ds.name AS driver_name
@@ -258,9 +261,10 @@ export function statusCounts(ctx: AppContext): StatusCounts {
 }
 
 export function claimDtos(ctx: AppContext, where: string, ...p: (string | number)[]): ClaimDto[] {
+  const maxComp = getShop(ctx).maxCompensation;
   return ctx.db
     .all<Row>(
-      `SELECT k.*, o.code AS order_code, c.name AS sender_name, pc.code AS parcel_code, s.name AS resp_name, u.full_name AS by_name, d.full_name AS decided_name
+      `SELECT k.*, o.code AS order_code, o.declared_value, c.name AS sender_name, pc.code AS parcel_code, s.name AS resp_name, u.full_name AS by_name, d.full_name AS decided_name
        FROM claims k JOIN orders o ON o.id = k.order_id JOIN customers c ON c.id = o.sender_id LEFT JOIN parcels pc ON pc.id = k.parcel_id
        LEFT JOIN staff s ON s.id = k.responsible_staff_id LEFT JOIN users u ON u.id = k.created_by LEFT JOIN users d ON d.id = k.decided_by
        WHERE ${where} ORDER BY k.created_at DESC LIMIT 300`,
@@ -277,6 +281,8 @@ export function claimDtos(ctx: AppContext, where: string, ...p: (string | number
       requested: k.requested,
       state: k.state,
       amount: k.amount,
+      declaredValue: k.declared_value,
+      cap: compensationCap(k.declared_value as number, maxComp),
       responsibleName: k.resp_name ?? null,
       deductAmount: k.deduct_amount,
       reason: k.reason,
@@ -303,7 +309,7 @@ export function orderDto(ctx: AppContext, id: string): OrderDto {
   return {
     ...base,
     senderAddress: r.sender_address,
-    senderBank: [r.bank_name, r.bank_account_no, r.bank_account_name].filter(Boolean).join(' · '),
+    senderBank: bankLine(senderBankOf({ bankBin: r.bank_bin, bankName: r.bank_name, bankAccountNo: r.bank_account_no, bankAccountName: r.bank_account_name })),
     inspect: r.inspect,
     callBefore: !!r.call_before,
     timeSlot: r.time_slot,

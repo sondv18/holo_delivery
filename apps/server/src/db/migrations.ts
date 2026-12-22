@@ -484,4 +484,9 @@ CREATE TABLE payroll_periods (
 );
 `,
   },
+  {
+    // 0.1.1: mã BIN ngân hàng của người gửi để sinh VietQR khi chuyển trả (BR-35). Dữ liệu cũ giữ nguyên, đọc theo tên ngân hàng.
+    name: '0003_customer_bank_bin',
+    sql: `ALTER TABLE customers ADD COLUMN bank_bin TEXT NOT NULL DEFAULT '';`,
+  },
 ];

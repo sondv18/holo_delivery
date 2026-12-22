@@ -184,6 +184,8 @@ describe('chuyến giao', () => {
     const claims = await w.owner.ok('GET', '/claims?state=open');
     expect(claims).toHaveLength(1);
     expect(claims[0].kind).toBe('loss');
+    // BR-37 mức trần = giá trị hàng khai của đơn, trả kèm khiếu nại
+    expect(claims[0]).toMatchObject({ declaredValue: 400000, cap: 400000 });
     const k = claims[0].id;
     expect((await w.owner.req('POST', `/claims/${k}/decide`, { from: 'open', decision: 'accepted', amount: 500000, reason: 'x' })).statusCode).toBe(422);
     expect((await w.disp.req('POST', `/claims/${k}/decide`, { from: 'open', decision: 'accepted', amount: 400000, reason: 'x' })).statusCode).toBe(403);
@@ -192,6 +194,17 @@ describe('chuyến giao', () => {
     const p = await w.owner.ok('GET', `/payroll?from=${DAY}&to=${DAY}`);
     expect(p.rows.find((r: { staffId: string }) => r.staffId === w.staff.An).penalty).toBe(100000);
     expect((await w.owner.req('POST', `/claims/${k}/decide`, { from: 'open', decision: 'rejected', reason: 'x' })).statusCode).toBe(409);
+  });
+
+  it('BR-37: đơn không khai giá trị thì mức trần bồi thường theo Cài đặt', async () => {
+    const o = await sortedOrder(w);
+    await w.disp.ok('POST', `/orders/${o.id}/claims`, { clientKey: key(), kind: 'damage', description: 'móp hộp', requested: 2_000_000 });
+    const [k] = await w.owner.ok('GET', '/claims?state=open');
+    expect(k).toMatchObject({ declaredValue: 0, cap: 1_000_000 });
+    expect((await w.owner.req('POST', `/claims/${k.id}/decide`, { from: 'open', decision: 'accepted', amount: 1_000_001, reason: 'x' })).statusCode).toBe(422);
+    await w.owner.ok('PUT', '/shop', { name: 'Giao Hàng Thử', timezone: 'Asia/Ho_Chi_Minh', maxCompensation: 300000 });
+    expect((await w.owner.ok('GET', '/claims?state=open'))[0].cap).toBe(300000);
+    expect((await w.owner.ok('POST', `/claims/${k.id}/decide`, { from: 'open', decision: 'accepted', amount: 300000, reason: 'hỏng' })).amount).toBe(300000);
   });
 
   it('BR-17: bàn giao sang tài xế khác phải quét khớp từng kiện', async () => {
@@ -251,6 +264,18 @@ describe('tiền: đối soát tài xế, người gửi, tiền công, báo cá
 
     p = await w.owner.ok('GET', '/payouts');
     const s = p.senders[0];
+    // BR-35 tài khoản người gửi: dữ liệu cũ một chuỗi vẫn tách được trường để sinh VietQR
+    expect(s.bankInfo).toBeNull();
+    await w.owner.ok('PUT', `/customers/${s.customerId}`, { name: 'Shop Thử', phone: '0900000001', bankName: 'Vietcombank · 0123 456 789 · nguyen van a' });
+    let bq = (await w.owner.ok('GET', '/payouts')).senders[0];
+    expect(bq.bankInfo).toEqual({ bin: '970436', bankName: 'Vietcombank', accountNo: '0123456789', accountName: 'NGUYEN VAN A' });
+    expect(bq.bank).toBe('Vietcombank · 0123456789 · NGUYEN VAN A');
+    expect((await w.owner.req('PUT', `/customers/${s.customerId}`, { name: 'Shop Thử', phone: '0900000001', bankBin: '12' })).statusCode).toBe(422);
+    await w.owner.ok('PUT', `/customers/${s.customerId}`, { name: 'Shop Thử', phone: '0900000001', bankBin: '970422', bankAccountNo: '0011 2233', bankAccountName: 'TRAN B' });
+    const cu = await w.owner.ok('GET', `/customers/${s.customerId}`);
+    expect(cu).toMatchObject({ bankBin: '970422', bankName: 'MB Bank', bankAccountNo: '00112233', bank: { bin: '970422', bankName: 'MB Bank', accountNo: '00112233', accountName: 'TRAN B' } });
+    bq = (await w.owner.ok('GET', '/payouts')).senders[0];
+    expect(bq.bankInfo.bin).toBe('970422');
     expect(s.waiting).toEqual([]);
     // 300 000 − 30 000 phí + (−25 000)
     expect(s.total).toBe(245000);

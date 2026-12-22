@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Người gửi (khách hàng): tên, số điện thoại, địa chỉ lấy hàng, tài khoản nhận tiền thu hộ, lịch sử đơn, tiền chờ đối soát.
 import type { z } from 'zod';
-import { roleCan, settleAmount, type CustomerDto, type CustomerInput, type OrderListItemDto } from '@delivery/shared';
+import { bankBinOf, roleCan, senderBankOf, settleAmount, VN_BANKS, type CustomerDto, type CustomerInput, type OrderListItemDto } from '@delivery/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import type { Row } from '../db/database.ts';
 import { badRequest, conflict, notFound } from '../core/errors.ts';
@@ -31,9 +31,11 @@ function dto(ctx: AppContext, r: Row): CustomerDto {
     name: r.name,
     phone: r.phone,
     address: r.address,
+    bankBin: r.bank_bin,
     bankName: r.bank_name,
     bankAccountNo: r.bank_account_no,
     bankAccountName: r.bank_account_name,
+    bank: senderBankOf({ bankBin: r.bank_bin, bankName: r.bank_name, bankAccountNo: r.bank_account_no, bankAccountName: r.bank_account_name }),
     note: r.note,
     orders: r.n_orders ?? 0,
     delivered: r.n_delivered ?? 0,
@@ -75,6 +77,11 @@ export function saveCustomer(ctx: AppContext, actor: Actor, id: string | null, i
     const dup = ctx.db.get<Row>('SELECT id, name FROM customers WHERE phone = ? AND id <> ?', i.phone, id ?? '');
     if (dup) throw conflict('PHONE_TAKEN', `Số điện thoại đã có ở người gửi ${dup.name || dup.id}`);
   }
+  // Ngân hàng chọn từ danh sách (BIN) hoặc gõ tên: nhận ra BIN theo tên để sinh VietQR khi chuyển trả (BR-35)
+  const bin = i.bankBin || bankBinOf(i.bankName);
+  const bankName = i.bankName || VN_BANKS.find((b) => b.bin === bin)?.name || '';
+  i = { ...i, bankAccountNo: i.bankAccountNo.replace(/[\s.]/g, '') };
+  if (bin && i.bankAccountNo && !/^[0-9A-Za-z]{1,19}$/.test(i.bankAccountNo)) throw badRequest('Số tài khoản chỉ gồm chữ và số, tối đa 19 ký tự');
   const now = ctx.now();
   const cid = id ?? uuidv7();
   ctx.db.tx(() => {
@@ -82,11 +89,12 @@ export function saveCustomer(ctx: AppContext, actor: Actor, id: string | null, i
       const cur = ctx.db.get<Row>('SELECT * FROM customers WHERE id = ?', id);
       if (!cur) throw notFound('Người gửi');
       ctx.db.run(
-        'UPDATE customers SET name=?, phone=?, address=?, bank_name=?, bank_account_no=?, bank_account_name=?, note=?, updated_at=? WHERE id=?',
+        'UPDATE customers SET name=?, phone=?, address=?, bank_bin=?, bank_name=?, bank_account_no=?, bank_account_name=?, note=?, updated_at=? WHERE id=?',
         i.name,
         i.phone,
         i.address,
-        i.bankName,
+        bin,
+        bankName,
         i.bankAccountNo,
         i.bankAccountName,
         i.note,
@@ -94,15 +102,17 @@ export function saveCustomer(ctx: AppContext, actor: Actor, id: string | null, i
         id,
       );
       // Đổi tài khoản nhận tiền là thao tác nhạy cảm: ghi nhật ký giá trị cũ
-      if (cur.bank_account_no !== i.bankAccountNo) ctx.audit(actor, 'customer.bank', 'customer', id, { before: cur.bank_account_no, after: i.bankAccountNo });
+      if (cur.bank_account_no !== i.bankAccountNo || cur.bank_bin !== bin)
+        ctx.audit(actor, 'customer.bank', 'customer', id, { before: [cur.bank_bin, cur.bank_account_no].join(' '), after: [bin, i.bankAccountNo].join(' ') });
     } else
       ctx.db.run(
-        'INSERT INTO customers(id, name, phone, address, bank_name, bank_account_no, bank_account_name, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO customers(id, name, phone, address, bank_bin, bank_name, bank_account_no, bank_account_name, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         cid,
         i.name,
         i.phone,
         i.address,
-        i.bankName,
+        bin,
+        bankName,
         i.bankAccountNo,
         i.bankAccountName,
         i.note,

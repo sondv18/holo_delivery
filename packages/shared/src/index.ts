@@ -7,4 +7,5 @@ export * from './orders.ts';
 export * from './trips.ts';
 export * from './service2.ts';
 export * from './vietqr.ts';
+export * from './bank.ts';
 export * from './i18n/index.ts';

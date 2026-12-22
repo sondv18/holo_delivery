@@ -2,6 +2,7 @@
 // Người gửi (khách hàng), thu chi, tiền công, báo cáo (docs/02-dac-ta.md mục 2.8–2.9). Tiền là số nguyên đồng.
 import { z } from 'zod';
 import { PAY_METHODS, type PayMethod } from './catalog.ts';
+import type { SenderBank } from './bank.ts';
 import type { ClaimState, FailReason, OrderStatus } from './orders.ts';
 
 const str = (max: number) => z.string().trim().max(max);
@@ -15,7 +16,12 @@ export const CustomerInput = z.object({
     .default('')
     .transform((v) => v.replace(/[^\d+]/g, '')),
   address: str(300).default(''),
-  /** Tài khoản nhận tiền thu hộ khi đối soát (BR-35). */
+  /** Tài khoản nhận tiền thu hộ khi đối soát (BR-35). bankBin: mã BIN 6 số để sinh VietQR (bỏ trống: nhận ra theo tên ngân hàng). */
+  bankBin: z
+    .string()
+    .trim()
+    .regex(/^(\d{6})?$/, 'Mã BIN ngân hàng gồm 6 chữ số')
+    .default(''),
   bankName: str(60).default(''),
   bankAccountNo: str(30).default(''),
   bankAccountName: str(80).default(''),
@@ -26,9 +32,12 @@ export interface CustomerDto {
   name: string;
   phone: string;
   address: string;
+  bankBin: string;
   bankName: string;
   bankAccountNo: string;
   bankAccountName: string;
+  /** Tài khoản đã tách trường (đọc được cả dữ liệu cũ một chuỗi); null khi chưa khai. */
+  bank: SenderBank | null;
   note: string;
   /** Số đơn đã gửi (không tính đơn hủy), số đơn giao thành công, số đơn hoàn. */
   orders: number;

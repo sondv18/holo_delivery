@@ -1381,4 +1381,14 @@ export const EN: Record<string, string> = {
   'Nhân viên kho, phân loại': 'Hub, sorting staff',
   'Đã về': 'Returned',
   'Chờ giao': 'Pending',
+
+  // Ngân hàng người gửi, VietQR
+  'tối đa {n}': 'max {n}',
+  'Chọn trong danh sách để tạo được mã VietQR khi chuyển trả; ngân hàng khác thì chọn Khác và nhập mã BIN.': 'Pick from the list so a VietQR code can be made for payouts; for other banks choose Other and enter the BIN.',
+  'Tên ngân hàng': 'Bank name',
+  'Mã BIN (6 số)': 'BIN (6 digits)',
+  'Số tài khoản chưa hợp lệ nên chưa tạo được mã VietQR.': 'The account number is not valid, so no VietQR code could be made.',
+  'Chưa nhận ra ngân hàng của người gửi: chọn ngân hàng trong hồ sơ người gửi để tạo mã VietQR.': 'The sender\'s bank is not recognised: pick the bank in the sender\'s profile to get a VietQR code.',
+  'Quét VietQR để chuyển {n}': 'Scan VietQR to transfer {n}',
+  'Nội dung: {s}': 'Note: {s}',
 };

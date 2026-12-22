@@ -4,6 +4,7 @@
 // đối soát người gửi (chuyển trả tiền thu hộ). docs/02-dac-ta.md.
 // Tiền là số nguyên đồng, trọng lượng là số nguyên GAM, thời gian là mili-giây UTC.
 import { z } from 'zod';
+import type { SenderBank } from './bank.ts';
 import { PAY_METHODS, type PayMethod } from './catalog.ts';
 
 const str = (max: number) => z.string().trim().max(max);
@@ -329,6 +330,10 @@ export const ClaimDecideInput = z.object({
   deductAmount: money.default(0),
   reason: str(300).min(1, 'Nhập lý do quyết định'),
 });
+/** Mức bồi thường tối đa của một đơn: giá trị hàng khai; không khai thì mức tối đa trong Cài đặt (BR-36). */
+export function compensationCap(declaredValue: number, maxCompensation: number): number {
+  return declaredValue > 0 ? declaredValue : Math.max(0, maxCompensation);
+}
 export interface ClaimDto {
   id: string;
   orderId: string;
@@ -340,6 +345,10 @@ export interface ClaimDto {
   requested: number;
   state: ClaimState;
   amount: number;
+  /** Giá trị hàng khai của đơn (0 = không khai). */
+  declaredValue: number;
+  /** Mức bồi thường tối đa: giá trị khai, không khai thì theo Cài đặt (BR-36). */
+  cap: number;
   responsibleName: string | null;
   deductAmount: number;
   reason: string;
@@ -377,6 +386,8 @@ export interface PayoutSenderDto {
   name: string;
   phone: string;
   bank: string;
+  /** Tài khoản đã tách trường để sinh VietQR (BR-35). */
+  bankInfo: SenderBank | null;
   lines: PayoutLineDto[];
   claims: PayoutClaimLineDto[];
   /** Đơn đã khép nhưng chưa đối soát được: tiền mặt còn ở tài xế, hoặc còn khiếu nại chờ xử lý. */
@@ -418,6 +429,7 @@ export interface PayoutDetailDto extends PayoutDto {
   claims: PayoutClaimLineDto[];
   phone: string;
   bank: string;
+  bankInfo: SenderBank | null;
 }
 
 // ---------- danh sách, chi tiết

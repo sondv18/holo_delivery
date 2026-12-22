@@ -4,13 +4,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, UserRound, X } from 'lucide-react';
-import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, type CustomerDto, type OrderListItemDto } from '@delivery/shared';
+import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, VN_BANKS, type CustomerDto, type OrderListItemDto } from '@delivery/shared';
 import { Link } from 'react-router';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { fmtDateTime, fmtVnd } from '../lib/format.ts';
 import { toast } from '../lib/store.ts';
-import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Textarea, cx } from '../components/ui.tsx';
+import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select, Textarea, cx } from '../components/ui.tsx';
 
 function useDebounced<T>(v: T, ms = 250): T {
   const [d, setD] = useState(v);
@@ -94,22 +94,27 @@ export default function Customers() {
   );
 }
 
-type Form = { name: string; phone: string; address: string; bankName: string; bankAccountNo: string; bankAccountName: string; note: string };
+type Form = { name: string; phone: string; address: string; bankBin: string; bankName: string; bankAccountNo: string; bankAccountName: string; note: string };
 
 export function CustomerDialog({ id, initial, onClose, onSaved }: { id: string | null; initial?: { name?: string; phone?: string }; onClose: () => void; onSaved?: (c: CustomerDto) => void }) {
   const qc = useQueryClient();
   const d = useQuery({ queryKey: ['customer', id], queryFn: () => api.get<CustomerDto & { recent: OrderListItemDto[] }>(`/customers/${id}`), enabled: !!id });
-  const [f, setF] = useState<Form>({ name: initial?.name ?? '', phone: initial?.phone ?? '', address: '', bankName: '', bankAccountNo: '', bankAccountName: '', note: '' });
+  const [f, setF] = useState<Form>({ name: initial?.name ?? '', phone: initial?.phone ?? '', address: '', bankBin: '', bankName: '', bankAccountNo: '', bankAccountName: '', note: '' });
   const [busy, setBusy] = useState(false);
+  const [otherBank, setOtherBank] = useState(false);
+  const knownBank = VN_BANKS.some((b) => b.bin === f.bankBin);
+  const showOther = !knownBank && (otherBank || !!f.bankBin || !!f.bankName);
   useEffect(() => {
     if (d.data)
       setF({
         name: d.data.name,
         phone: d.data.phone,
         address: d.data.address,
-        bankName: d.data.bankName,
-        bankAccountNo: d.data.bankAccountNo,
-        bankAccountName: d.data.bankAccountName,
+        // Dữ liệu cũ một chuỗi: hiện theo các trường đã tách (máy chủ đọc và tách sẵn)
+        bankBin: d.data.bank?.bin ?? d.data.bankBin,
+        bankName: d.data.bank?.bankName ?? d.data.bankName,
+        bankAccountNo: d.data.bank?.accountNo ?? d.data.bankAccountNo,
+        bankAccountName: d.data.bank?.accountName ?? d.data.bankAccountName,
         note: d.data.note,
       });
   }, [d.data]);
@@ -161,11 +166,37 @@ export function CustomerDialog({ id, initial, onClose, onSaved }: { id: string |
           </Field>
           <div className="space-y-3 rounded-lg border border-slate-200 p-3">
             <div className="text-sm font-medium text-slate-700">{t('Tài khoản nhận tiền thu hộ')}</div>
-            <Field label={t('Ngân hàng')}>
-              <Input value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} />
+            <Field label={t('Ngân hàng')} hint={t('Chọn trong danh sách để tạo được mã VietQR khi chuyển trả; ngân hàng khác thì chọn Khác và nhập mã BIN.')}>
+              <Select
+                value={knownBank ? f.bankBin : showOther ? 'other' : ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  const b = VN_BANKS.find((x) => x.bin === v);
+                  setOtherBank(v === 'other');
+                  setF({ ...f, bankBin: b ? b.bin : '', bankName: b ? b.name : '' });
+                }}
+              >
+                <option value="">{t('Chưa chọn')}</option>
+                {VN_BANKS.map((b) => (
+                  <option key={b.bin} value={b.bin}>
+                    {b.name}
+                  </option>
+                ))}
+                <option value="other">{t('Khác')}</option>
+              </Select>
             </Field>
+            {showOther && (
+              <div className="grid grid-cols-2 gap-2">
+                <Field label={t('Tên ngân hàng')}>
+                  <Input value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} />
+                </Field>
+                <Field label={t('Mã BIN (6 số)')}>
+                  <Input value={f.bankBin} onChange={(e) => setF({ ...f, bankBin: e.target.value.replace(/\D/g, '').slice(0, 6) })} inputMode="numeric" />
+                </Field>
+              </div>
+            )}
             <Field label={t('Số tài khoản')}>
-              <Input value={f.bankAccountNo} onChange={(e) => setF({ ...f, bankAccountNo: e.target.value.trim() })} inputMode="numeric" />
+              <Input value={f.bankAccountNo} onChange={(e) => setF({ ...f, bankAccountNo: e.target.value.replace(/[\s.]/g, '') })} inputMode="numeric" />
             </Field>
             <Field label={t('Tên chủ tài khoản')}>
               <Input value={f.bankAccountName} onChange={(e) => setF({ ...f, bankAccountName: e.target.value.toUpperCase() })} />

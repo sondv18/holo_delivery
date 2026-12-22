@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { chargeWeightG, collectAmount, countWords, fuelNorm, laborMinutes, laborPay, normalizeSearch, overlaps, payrollNet, quoteFee, rankVehicles, returnFeeOf, roleCan, settleAmount, translate, utilization, volumetricG } from './index.ts';
+import { bankBinOf, chargeWeightG, compensationCap, parseBankText, payoutVietQr, senderBankOf, transferNote, collectAmount, countWords, fuelNorm, laborMinutes, laborPay, normalizeSearch, overlaps, payrollNet, quoteFee, rankVehicles, returnFeeOf, roleCan, settleAmount, translate, utilization, volumetricG } from './index.ts';
 
 describe('shared', () => {
   it('chuẩn hóa tìm kiếm và đếm chữ tiếng Việt', () => {
@@ -81,5 +81,34 @@ describe('shared', () => {
 
   it('dịch câu có tham số', () => {
     expect(translate('vi', 'Xin chào {name}', { name: 'An' })).toBe('Xin chào An');
+  });
+
+  it('BR-35 tài khoản người gửi tách trường, đọc được dữ liệu cũ một chuỗi, sinh VietQR', () => {
+    expect(bankBinOf('Vietcombank')).toBe('970436');
+    expect(bankBinOf('Ngân hàng VCB')).toBe('970436');
+    expect(bankBinOf('mb bank')).toBe('970422');
+    expect(bankBinOf('Ngân hàng TMCP Ngoại Thương')).toBe('970436');
+    expect(bankBinOf('Ngân hàng lạ')).toBe('');
+    expect(parseBankText('0123 456 789 - Techcombank - Nguyễn Văn A')).toEqual({ bin: '970407', bankName: 'Techcombank', accountNo: '0123456789', accountName: 'NGUYỄN VĂN A' });
+    expect(parseBankText('STK: 99887766 | BIDV | CTK: LE THI B')).toEqual({ bin: '970418', bankName: 'BIDV', accountNo: '99887766', accountName: 'LE THI B' });
+    // dữ liệu cũ: cả cụm nằm trong tên ngân hàng
+    const old = senderBankOf({ bankName: 'ACB · 1234567 · TRAN C', bankAccountNo: '', bankAccountName: '' });
+    expect(old).toEqual({ bin: '970416', bankName: 'ACB', accountNo: '1234567', accountName: 'TRAN C' });
+    // dữ liệu mới: đã tách trường, có BIN
+    expect(senderBankOf({ bankBin: '970422', bankName: '', bankAccountNo: '0011 2233', bankAccountName: 'X' })).toEqual({ bin: '970422', bankName: 'MB Bank', accountNo: '00112233', accountName: 'X' });
+    expect(senderBankOf({ bankName: '', bankAccountNo: '', bankAccountName: '' })).toBeNull();
+    expect(transferNote('Đối soát Shop Áo Đẹp 0911000001')).toBe('Doi soat Shop Ao Dep 0911');
+    const qr = payoutVietQr(old, 245000, 'DS-261215-01')!;
+    expect(qr).toContain('0006970416');
+    expect(qr).toContain('01071234567');
+    expect(qr).toContain('5406245000');
+    expect(payoutVietQr(old, 0, 'x')).toBeNull();
+    expect(payoutVietQr({ ...old!, bin: '' }, 1000, 'x')).toBeNull();
+  });
+
+  it('BR-37 mức trần bồi thường: giá trị khai, không khai thì theo Cài đặt', () => {
+    expect(compensationCap(400000, 1_000_000)).toBe(400000);
+    expect(compensationCap(5_000_000, 1_000_000)).toBe(5_000_000);
+    expect(compensationCap(0, 1_000_000)).toBe(1_000_000);
   });
 });

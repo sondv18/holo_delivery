@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // KHIẾU NẠI, HỎNG, THẤT LẠC và bồi thường (docs/02-dac-ta.md BR-37).
 import type { z } from 'zod';
-import { CLAIM_KIND_LABELS, type ClaimDecideInput, type ClaimDto, type ClaimInput, type ClaimListQuery, type OrderDto } from '@delivery/shared';
+import { CLAIM_KIND_LABELS, compensationCap, type ClaimDecideInput, type ClaimDto, type ClaimInput, type ClaimListQuery, type OrderDto } from '@delivery/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import type { Row } from '../db/database.ts';
 import { badRequest, conflict, notFound } from '../core/errors.ts';
@@ -64,7 +64,7 @@ export function decideClaim(ctx: AppContext, actor: Actor, id: string, i: z.infe
     const day = shopDay(ctx, now);
     let payrollId: string | null = null;
     if (i.decision === 'accepted') {
-      const cap = o.declared_value > 0 ? (o.declared_value as number) : getShop(ctx).maxCompensation;
+      const cap = compensationCap(o.declared_value as number, getShop(ctx).maxCompensation);
       if (i.amount > cap) throw badRequest(`Bồi thường tối đa ${cap} đ (${o.declared_value > 0 ? 'giá trị hàng khai' : 'mức tối đa khi không khai giá trị'})`);
       if (i.deductAmount > i.amount) throw badRequest('Phần trừ tiền công không lớn hơn tiền bồi thường');
       if (i.deductAmount && !i.responsibleStaffId) throw badRequest('Chọn người chịu trách nhiệm');

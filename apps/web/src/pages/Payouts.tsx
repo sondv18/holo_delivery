@@ -12,6 +12,7 @@ import {
   ORDER_STATUS_LABELS,
   PAY_METHOD_LABELS,
   PAY_METHODS,
+  payoutVietQr,
   type PayMethod,
   type PayoutDetailDto,
   type PayoutsDto,
@@ -22,6 +23,7 @@ import { t } from '../lib/i18n.ts';
 import { fmtDate, fmtDateTime, fmtVnd } from '../lib/format.ts';
 import { newKey } from '../lib/live.ts';
 import { printPayout } from '../lib/print.ts';
+import { QrImage } from '../components/QrImage.tsx';
 import { toast, useApp } from '../lib/store.ts';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select, cx } from '../components/ui.tsx';
 
@@ -184,6 +186,7 @@ function SenderPanel({ s }: { s: PayoutSenderDto }) {
         <span className="font-medium">{t('Tài khoản nhận tiền')}: </span>
         {s.bank || t('Chưa khai tài khoản ngân hàng, cập nhật ở màn Người gửi.')}
       </div>
+      <PayoutQr bank={s.bankInfo} amount={amount} note={`Doi soat ${s.phone || s.name}`} show={method === 'transfer'} />
 
       <div data-tour="payouts-lines">
         {s.lines.length > 0 && (
@@ -349,6 +352,11 @@ function PayoutDialog({ id, onClose }: { id: string; onClose: () => void }) {
               <div className="text-slate-500">{p.phone}</div>
               <div className="text-slate-500">{p.bank || t('Chưa khai tài khoản ngân hàng')}</div>
             </div>
+            {p.method === 'transfer' && (
+              <div className="sm:col-span-2">
+                <PayoutQr bank={p.bankInfo} amount={p.amount} note={p.code} show />
+              </div>
+            )}
             <div className="sm:text-right">
               <div>
                 {fmtDate(p.day)} · {t(PAY_METHOD_LABELS[p.method])}
@@ -416,5 +424,27 @@ function PayoutDialog({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Mã VietQR để chuyển trả cho người gửi: quét bằng ứng dụng ngân hàng, đã điền sẵn tài khoản, số tiền và nội dung (BR-35). */
+function PayoutQr({ bank, amount, note, show }: { bank: PayoutSenderDto['bankInfo']; amount: number; note: string; show: boolean }) {
+  if (!show || amount <= 0 || !bank) return null;
+  const qr = payoutVietQr(bank, amount, note);
+  if (!qr)
+    return (
+      <p className="mb-3 text-xs text-slate-500">
+        {bank.bin ? t('Số tài khoản chưa hợp lệ nên chưa tạo được mã VietQR.') : t('Chưa nhận ra ngân hàng của người gửi: chọn ngân hàng trong hồ sơ người gửi để tạo mã VietQR.')}
+      </p>
+    );
+  return (
+    <div className="mb-3 flex items-center gap-3 rounded-lg border border-slate-200 p-2" data-testid="payout-qr">
+      <QrImage text={qr} size={132} />
+      <div className="text-xs text-slate-600">
+        <div className="font-medium text-slate-800">{t('Quét VietQR để chuyển {n}', { n: fmtVnd(amount) })}</div>
+        <div>{[bank.bankName, bank.accountNo, bank.accountName].filter(Boolean).join(' · ')}</div>
+        <div>{t('Nội dung: {s}', { s: note })}</div>
+      </div>
+    </div>
   );
 }
