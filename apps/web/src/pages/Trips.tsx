@@ -55,7 +55,7 @@ export default function Trips() {
         title={manage ? t('Chuyến giao') : t('Chuyến của tôi')}
         subtitle={manage ? t('Lập chuyến cho tài xế, xếp đơn đã phân tuyến lên chuyến. Tài xế quét kiện lên xe rồi mới xuất phát được.') : t('Mở chuyến để quét kiện lên xe, báo giao thành công hoặc thất bại.')}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div data-tour="trips-day" className="flex items-center gap-1">
               <Button variant="ghost" size="sm" onClick={() => setDay(shiftDay(day, -1))} title={t('Hôm trước')}>
                 <ChevronLeft size={16} />

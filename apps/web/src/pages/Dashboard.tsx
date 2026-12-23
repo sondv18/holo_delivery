@@ -21,7 +21,7 @@ import {
 } from '@delivery/shared';
 import { api, download, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { fmtNum, fmtVnd } from '../lib/format.ts';
+import { fmtDate, fmtNum, fmtVnd } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { PeriodPicker, monthPeriod, type Period } from '../components/PeriodPicker.tsx';
 import { Button, Card, Empty, Loading, PageHeader, cx } from '../components/ui.tsx';
@@ -107,7 +107,7 @@ function ReportSection() {
         </div>
       </div>
       <div className="mb-3 hidden text-sm print:block">
-        {p.from} → {p.to}
+        {fmtDate(p.from)} → {fmtDate(p.to)}
       </div>
       <div data-tour="dashboard-kpi" className="mb-4">
         {q.error ? (

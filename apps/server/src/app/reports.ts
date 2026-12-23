@@ -46,6 +46,8 @@ export function report(ctx: AppContext, actor: Actor, from: string, to: string):
   const feeOf = (o: Row) => (o.status === 'lost' ? 0 : feeTotal({ fee: o.fee, surcharge: o.surcharge, discount: o.discount }) + (o.status === 'returned' ? o.return_fee : 0));
   const received = one('SELECT COUNT(*) AS n FROM orders WHERE day >= ? AND day <= ?', from, to).n as number;
   const cancelled = one("SELECT COUNT(*) AS n FROM orders WHERE status = 'cancelled' AND closed_day >= ? AND closed_day <= ?", from, to).n as number;
+  // Thành công lần đầu tính trên mọi đơn đã khép có đi giao (cả đơn hoàn, thất lạc), không chỉ đơn giao được
+  const attempted = closed.filter((o) => o.attempts > 0);
   const firstOk = delivered.filter((o) => o.attempts === 1).length;
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 60_000) : null);
   const withDeadline = delivered
@@ -197,7 +199,7 @@ export function report(ctx: AppContext, actor: Actor, from: string, to: string):
     lost: lost.length,
     cancelled,
     successRate: rate(delivered.length, closed.length),
-    firstAttemptRate: rate(firstOk, delivered.length),
+    firstAttemptRate: rate(firstOk, attempted.length),
     failedAttempts: failRows.reduce((a, r) => a + (r.n as number), 0),
     failReasons: failRows.map((r) => ({ reason: r.reason as FailReason, count: r.n })),
     avgDeliverMin: avg(delivered.map((o) => o.delivered_at - o.created_at)),

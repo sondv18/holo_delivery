@@ -114,7 +114,7 @@ export function createPayout(ctx: AppContext, actor: Actor, i: z.infer<typeof Pa
     const claims = s.claims.filter((k) => i.claimIds.includes(k.claimId));
     if (lines.length !== new Set(i.orderIds).size || claims.length !== new Set(i.claimIds).size) throw conflict('STALE', 'Có đơn đã đối soát hoặc chưa đủ điều kiện, tải lại để xem');
     const amount = lines.reduce((a, l) => a + l.amount, 0) + claims.reduce((a, k) => a + k.amount, 0);
-    if (amount !== i.amount) throw conflict('STALE', `Số tiền đối soát là ${amount} đ, tải lại để xem`);
+    if (amount !== i.amount) throw conflict('STALE', `Số tiền đối soát là ${amount.toLocaleString('vi-VN')} đ, tải lại để xem`);
     const now = ctx.now();
     const day = shopDay(ctx, now);
     const prefix = `DS-${day.slice(2, 4)}${day.slice(5, 7)}${day.slice(8, 10)}-`;
@@ -156,7 +156,7 @@ export function createPayout(ctx: AppContext, actor: Actor, i: z.infer<typeof Pa
     );
     for (const l of lines) {
       ctx.db.run('UPDATE orders SET payout_id = ? WHERE id = ?', id, l.orderId);
-      event(ctx, actor, l.orderId, 'payout', null, null, `Đối soát người gửi ${code}: ${l.amount} đ`);
+      event(ctx, actor, l.orderId, 'payout', null, null, `Đối soát người gửi ${code}: ${l.amount.toLocaleString('vi-VN')} đ`);
     }
     for (const k of claims) ctx.db.run('UPDATE claims SET payout_id = ? WHERE id = ?', id, k.claimId);
     ctx.audit(actor, 'payout.create', 'payout', id, { customerId: i.customerId, amount, orders: lines.length });

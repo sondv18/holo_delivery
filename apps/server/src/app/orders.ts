@@ -136,7 +136,7 @@ export function recomputeFee(ctx: AppContext, actor: Actor | null, o: Row, why: 
   const charge = chargeWeightG(parcels, getShop(ctx).volumetricDivisor);
   const q = quoteFee(feeRule(ctx, o.route_id), charge, o.cod, !!o.express);
   ctx.db.run('UPDATE orders SET weight_g = ?, charge_g = ?, shipping = ?, cod_fee = ?, express_fee = ?, fee = ? WHERE id = ?', weight, charge, q.shipping, q.codFee, q.express, q.total, o.id);
-  if (q.total !== o.fee) event(ctx, actor, o.id, 'fee', null, null, `Tính lại phí ${o.fee} → ${q.total} đ: ${why}`, { before: o.fee, after: q.total });
+  if (q.total !== o.fee) event(ctx, actor, o.id, 'fee', null, null, `Tính lại phí ${o.fee.toLocaleString('vi-VN')} → ${q.total.toLocaleString('vi-VN')} đ: ${why}`, { before: o.fee, after: q.total });
   Object.assign(o, { weight_g: weight, charge_g: charge, shipping: q.shipping, cod_fee: q.codFee, express_fee: q.express, fee: q.total });
 }
 
@@ -473,7 +473,7 @@ export function createOrder(ctx: AppContext, actor: Actor, i: z.infer<typeof Ord
     const o = load(ctx, id);
     recomputeFee(ctx, null, o, 'tạo đơn');
     ctx.db.run('UPDATE orders SET search_text = ? WHERE id = ?', searchText(ctx, o), id);
-    event(ctx, actor, id, 'create', null, 'new', `Nhận đơn ${i.parcels.length} kiện, phí ${o.fee} đ${i.cod ? `, thu hộ ${i.cod} đ` : ''}`);
+    event(ctx, actor, id, 'create', null, 'new', `Nhận đơn ${i.parcels.length} kiện, phí ${o.fee.toLocaleString('vi-VN')} đ${i.cod ? `, thu hộ ${i.cod.toLocaleString('vi-VN')} đ` : ''}`);
     if (i.receivedNow) receiveAll(ctx, actor, o, 'Nhận tại quầy');
     if (i.feePaidMethod) {
       const amount = feeTotal({ fee: o.fee, surcharge: 0, discount: 0 });
@@ -497,7 +497,7 @@ function receiveAll(ctx: AppContext, actor: Actor, o: Row, note: string): void {
 
 export function addFeePayment(ctx: AppContext, actor: Actor, o: Row, clientKey: string, method: string, amount: number): void {
   const due = feeTotal({ fee: o.fee, surcharge: o.surcharge ?? 0, discount: o.discount ?? 0 }) - feePaid(ctx, o.id);
-  if (amount > due) throw badRequest(`Chỉ còn ${Math.max(0, due)} đ phí chưa thu`);
+  if (amount > due) throw badRequest(`Chỉ còn ${Math.max(0, due).toLocaleString('vi-VN')} đ phí chưa thu`);
   ctx.db.run(
     "INSERT INTO order_payments(id, order_id, kind, method, amount, day, client_key, created_by, created_at) VALUES (?,?,'fee',?,?,?,?,?,?)",
     uuidv7(),
@@ -509,7 +509,7 @@ export function addFeePayment(ctx: AppContext, actor: Actor, o: Row, clientKey: 
     actor.userId,
     ctx.now(),
   );
-  event(ctx, actor, o.id, 'payment', null, null, `Người gửi trả phí ${amount} đ`);
+  event(ctx, actor, o.id, 'payment', null, null, `Người gửi trả phí ${amount.toLocaleString('vi-VN')} đ`);
 }
 
 /** Thu phí của người gửi tại quầy (BR-08). */
@@ -582,7 +582,7 @@ export function adjustFee(ctx: AppContext, actor: Actor, id: string, i: z.infer<
     if (i.discount > o.fee + i.surcharge) throw badRequest('Giảm phí không lớn hơn phí giao');
     if (['out', 'failed'].includes(o.status) && o.fee_payer === 'receiver') throw conflict('ON_TRIP', 'Đơn đang trên xe, tài xế thu theo số đã in; đổi phí sau khi về kho');
     ctx.db.run('UPDATE orders SET surcharge = ?, discount = ?, fee_reason = ?, updated_by = ?, updated_at = ? WHERE id = ?', i.surcharge, i.discount, i.reason, actor.userId, ctx.now(), id);
-    event(ctx, actor, id, 'fee', null, null, `Phụ phí ${i.surcharge} đ, giảm ${i.discount} đ: ${i.reason}`, { before: { surcharge: o.surcharge, discount: o.discount } });
+    event(ctx, actor, id, 'fee', null, null, `Phụ phí ${i.surcharge.toLocaleString('vi-VN')} đ, giảm ${i.discount.toLocaleString('vi-VN')} đ: ${i.reason}`, { before: { surcharge: o.surcharge, discount: o.discount } });
     ctx.audit(actor, 'order.fee', 'order', id, { ...i, before: { surcharge: o.surcharge, discount: o.discount } });
   });
   ctx.notify('orders');
@@ -622,7 +622,7 @@ export function cancelOrder(ctx: AppContext, actor: Actor, id: string, i: z.infe
       );
     }
     ctx.db.run('UPDATE orders SET trip_id = NULL, cancel_reason = ?, cancelled_by = ? WHERE id = ?', i.reason, actor.userId, id);
-    setStatus(ctx, actor, o, 'cancelled', 'cancel', `Hủy đơn: ${i.reason}${paid ? `, hoàn phí ${paid} đ` : ''}`);
+    setStatus(ctx, actor, o, 'cancelled', 'cancel', `Hủy đơn: ${i.reason}${paid ? `, hoàn phí ${paid.toLocaleString('vi-VN')} đ` : ''}`);
     ctx.audit(actor, 'order.cancel', 'order', id, { reason: i.reason, refund: paid });
   });
   ctx.notify('orders', 'trips');
@@ -634,7 +634,7 @@ export function cancelOrder(ctx: AppContext, actor: Actor, id: string, i: z.infe
 export function markReturning(ctx: AppContext, actor: Actor | null, o: Row, note: string): void {
   const fee = returnFeeOf(feeTotal({ fee: o.fee, surcharge: o.surcharge, discount: o.discount }), getShop(ctx).returnFeePercent);
   ctx.db.run('UPDATE orders SET return_fee = ?, retry_at = NULL WHERE id = ?', fee, o.id);
-  setStatus(ctx, actor, o, 'returning', 'status', `${note}${fee ? `, phí hoàn ${fee} đ` : ''}`);
+  setStatus(ctx, actor, o, 'returning', 'status', `${note}${fee ? `, phí hoàn ${fee.toLocaleString('vi-VN')} đ` : ''}`);
 }
 
 /** Người gửi yêu cầu không giao nữa: đơn đang ở kho chờ giao lại chuyển sang hoàn hàng. */

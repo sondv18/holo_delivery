@@ -473,7 +473,7 @@ export function deliver(ctx: AppContext, actor: Actor, tripId: string, orderId: 
     const shop = getShop(ctx);
     if (shop.requireProofPhoto && !i.photo) throw conflict('PROOF_REQUIRED', 'Chụp ảnh bằng chứng giao hàng');
     const due = collectAmount({ cod: o.cod, feePayer: o.fee_payer, fee: o.fee, surcharge: o.surcharge, discount: o.discount });
-    if (i.collected !== due) throw badRequest(`Số tiền thu phải đúng ${due} đ`);
+    if (i.collected !== due) throw badRequest(`Số tiền thu phải đúng ${due.toLocaleString('vi-VN')} đ`);
     const now = ctx.now();
     const day = shopDay(ctx, now);
     const aid = uuidv7();
@@ -520,7 +520,7 @@ export function deliver(ctx: AppContext, actor: Actor, tripId: string, orderId: 
     }
     ctx.db.run("UPDATE trip_stops SET state = 'delivered' WHERE trip_id = ? AND order_id = ?", tripId, orderId);
     ctx.db.run('UPDATE orders SET attempts = ?, delivered_at = ?, received_by = ?, retry_at = NULL WHERE id = ?', n, now, i.receivedBy, orderId);
-    setStatus(ctx, actor, o, 'delivered', 'attempt', `Giao thành công lần ${n} cho ${i.receivedBy}${i.relation ? ` (${i.relation})` : ''}${due ? `, thu ${due} đ` : ''}`, { attemptId: aid });
+    setStatus(ctx, actor, o, 'delivered', 'attempt', `Giao thành công lần ${n} cho ${i.receivedBy}${i.relation ? ` (${i.relation})` : ''}${due ? `, thu ${due.toLocaleString('vi-VN')} đ` : ''}`, { attemptId: aid });
   });
   ctx.notify('trips', 'orders');
   return tripDto(ctx, tripId);
@@ -873,7 +873,7 @@ export function remit(ctx: AppContext, actor: Actor, i: z.infer<typeof RemitInpu
     const held = ctx.db.get<Row>('SELECT COALESCE(SUM(amount), 0) AS s FROM order_payments WHERE collector_staff_id = ? AND remit_id IS NULL', i.staffId)!.s as number;
     const spent = ctx.db.get<Row>("SELECT COALESCE(SUM(amount), 0) AS s FROM trip_costs WHERE staff_id = ? AND paid_by = 'driver' AND remit_id IS NULL", i.staffId)!.s as number;
     if (!held && !spent) throw badRequest('Người này không có khoản nào cần đối soát');
-    if (held !== i.cod || spent !== i.expense) throw conflict('STALE', `Đang giữ ${held} đ thu hộ, ứng ${spent} đ chi phí; tải lại để xem`);
+    if (held !== i.cod || spent !== i.expense) throw conflict('STALE', `Đang giữ ${held.toLocaleString('vi-VN')} đ thu hộ, ứng ${spent.toLocaleString('vi-VN')} đ chi phí; tải lại để xem`);
     const day = shopDay(ctx);
     assertOpen(ctx, day);
     const id = uuidv7();

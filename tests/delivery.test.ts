@@ -238,6 +238,11 @@ describe('chuyến giao', () => {
     // phí 30 000 (có thu hộ), hoàn 50 % làm tròn lên nghìn
     expect(r.returnFee).toBe(15000);
     expect(r.settleAmount).toBe(-45000);
+    // đơn đi giao rồi phải hoàn vẫn tính vào mẫu số của Thành công lần đầu
+    const ok = await sortedOrder(w);
+    const id2 = await runningTrip(w, [ok.id]);
+    await w.driverAn.ok('POST', `/trips/${id2}/stops/${ok.id}/deliver`, { clientKey: key(), from: 'out', receivedBy: 'A', collected: 0 });
+    expect(await w.owner.ok('GET', `/reports?from=${DAY}&to=${DAY}`)).toMatchObject({ delivered: 1, returned: 1, firstAttemptRate: 50 });
   });
 });
 

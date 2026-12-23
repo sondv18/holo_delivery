@@ -1,6 +1,6 @@
 {
   "name": "holo-delivery",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "HOLO Delivery - quản lý công ty giao hàng nhỏ: nhận đơn, kiện, phí, thu hộ COD; quét kho, phân tuyến, chuyến giao, bằng chứng giao, hoàn hàng; đối soát tài xế và người gửi, khiếu nại, báo cáo; chạy trên máy hoặc trên VPS",

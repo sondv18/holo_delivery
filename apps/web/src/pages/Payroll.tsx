@@ -6,7 +6,7 @@ import { Download, Lock, Plus, Printer, Trash2, Unlock } from 'lucide-react';
 import { PAYROLL_KIND_LABELS, PAYROLL_KINDS, type PayrollDto, type PayrollKind, type PayrollPeriodDto, type StaffDto } from '@delivery/shared';
 import { api, download, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { fmtDateTime, fmtVnd, todayIso } from '../lib/format.ts';
+import { fmtDate, fmtDateTime, fmtVnd, todayIso } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { PeriodPicker, monthPeriod, type Period } from '../components/PeriodPicker.tsx';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select, cx } from '../components/ui.tsx';
@@ -84,7 +84,7 @@ export default function Payroll() {
         <PeriodPicker value={p} onChange={setP} />
       </div>
       <div className="mb-3 hidden text-sm print:block">
-        {t('Kỳ')} {p.from} → {p.to}
+        {t('Kỳ')} {fmtDate(p.from)} → {fmtDate(p.to)}
       </div>
       <div data-tour="payroll-table">
       {q.error ? (

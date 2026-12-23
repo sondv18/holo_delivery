@@ -29,7 +29,7 @@ export function insertClaim(ctx: AppContext, actor: Actor, orderId: string, i: C
     actor.userId,
     ctx.now(),
   );
-  event(ctx, actor, orderId, 'claim', null, null, `${CLAIM_KIND_LABELS[i.kind]}: ${i.description}${i.requested ? `, đề nghị ${i.requested} đ` : ''}`);
+  event(ctx, actor, orderId, 'claim', null, null, `${CLAIM_KIND_LABELS[i.kind]}: ${i.description}${i.requested ? `, đề nghị ${i.requested.toLocaleString('vi-VN')} đ` : ''}`);
 }
 
 export function addClaim(ctx: AppContext, actor: Actor, orderId: string, i: ClaimIn): OrderDto {
@@ -65,7 +65,7 @@ export function decideClaim(ctx: AppContext, actor: Actor, id: string, i: z.infe
     let payrollId: string | null = null;
     if (i.decision === 'accepted') {
       const cap = compensationCap(o.declared_value as number, getShop(ctx).maxCompensation);
-      if (i.amount > cap) throw badRequest(`Bồi thường tối đa ${cap} đ (${o.declared_value > 0 ? 'giá trị hàng khai' : 'mức tối đa khi không khai giá trị'})`);
+      if (i.amount > cap) throw badRequest(`Bồi thường tối đa ${cap.toLocaleString('vi-VN')} đ (${o.declared_value > 0 ? 'giá trị hàng khai' : 'mức tối đa khi không khai giá trị'})`);
       if (i.deductAmount > i.amount) throw badRequest('Phần trừ tiền công không lớn hơn tiền bồi thường');
       if (i.deductAmount && !i.responsibleStaffId) throw badRequest('Chọn người chịu trách nhiệm');
       if (i.responsibleStaffId && i.deductAmount) {
@@ -97,7 +97,7 @@ export function decideClaim(ctx: AppContext, actor: Actor, id: string, i: z.infe
       now,
       id,
     );
-    const note = `${i.decision === 'accepted' ? `Chấp nhận bồi thường ${i.amount} đ` : 'Từ chối khiếu nại'} (${CLAIM_KIND_LABELS[k.kind as 'loss']}): ${i.reason}`;
+    const note = `${i.decision === 'accepted' ? `Chấp nhận bồi thường ${i.amount.toLocaleString('vi-VN')} đ` : 'Từ chối khiếu nại'} (${CLAIM_KIND_LABELS[k.kind as 'loss']}): ${i.reason}`;
     event(ctx, actor, o.id, 'claim', null, null, note, { claimId: id });
     ctx.audit(actor, 'claim.decide', 'claim', id, i);
     // Thất lạc: kiện được bồi thường ghi thất lạc; không còn kiện nào thì đơn chuyển Thất lạc
