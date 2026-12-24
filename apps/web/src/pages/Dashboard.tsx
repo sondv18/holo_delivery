@@ -20,7 +20,7 @@ import {
   type StatusCounts,
 } from '@delivery/shared';
 import { api, download, errMsg } from '../lib/api.ts';
-import { t } from '../lib/i18n.ts';
+import { t, viDates } from '../lib/i18n.ts';
 import { fmtDate, fmtNum, fmtVnd } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { PeriodPicker, monthPeriod, type Period } from '../components/PeriodPicker.tsx';
@@ -404,7 +404,7 @@ function DayBars({ data: raw, from, to }: { data: ReportDto['byDay']; from: stri
     <div>
       <div className="mb-2 h-5 text-sm text-slate-600">
         {h
-          ? `${h.day} · ${t('nhận {a} · thành công {b} · thất bại {c} · phí {d}', { a: h.received, b: h.delivered, c: h.failed, d: fmtVnd(h.fee) })}`
+          ? `${viDates(h.day)} · ${t('nhận {a} · thành công {b} · thất bại {c} · phí {d}', { a: h.received, b: h.delivered, c: h.failed, d: fmtVnd(h.fee) })}`
           : t('Rê chuột vào cột để xem số liệu (xanh: giao thành công, cam: thất bại)')}
       </div>
       <div className="flex h-40 items-end gap-[2px] border-b border-slate-200" onMouseLeave={() => setHover(null)}>
@@ -418,8 +418,8 @@ function DayBars({ data: raw, from, to }: { data: ReportDto['byDay']; from: stri
         ))}
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-400">
-        <span>{data[0]!.day}</span>
-        {data.length > 1 && <span>{data[data.length - 1]!.day}</span>}
+        <span>{viDates(data[0]!.day)}</span>
+        {data.length > 1 && <span>{viDates(data[data.length - 1]!.day)}</span>}
       </div>
     </div>
   );
