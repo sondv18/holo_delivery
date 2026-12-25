@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; Bộ cài HOLO Delivery - cài theo người dùng (không cần quyền Administrator)
-; Build: makensis /DVERSION=0.1.4 /DSRCDIR=..\release\DeliveryHoloAI /DOUTFILE=..\release\DeliveryHoloAI-0.1.4-Setup.exe DeliveryHoloAI.nsi
+; Build: makensis /DVERSION=0.1.5 /DSRCDIR=..\release\DeliveryHoloAI /DOUTFILE=..\release\DeliveryHoloAI-0.1.5-Setup.exe DeliveryHoloAI.nsi
 Unicode true
 ManifestDPIAware true
 RequestExecutionLevel user
